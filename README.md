@@ -18,8 +18,14 @@ client or a codebase has been removed, so what is left is the part that transfer
 
 ## How to use it
 
-Copy `START-HERE.md` next to your code and point your agent at it. Or paste the single
-playbook that matches the task into the agent's context.
+Copy the pointer file together with the procedures it points at, then tell your agent to
+read `START-HERE.md` first:
+
+```bash
+cp -r START-HERE.md playbooks templates /path/to/your/repo/
+```
+
+Or paste the single playbook that matches the task into the agent's context.
 
 Start with `03` and `02`. Verification and delegation change behaviour on the first day.
 The rest compound over weeks.
@@ -49,16 +55,35 @@ python3 bin/check_links.py --dist tests/fixture/dist --redirects tests/fixture/r
 python3 bin/check_links.py --selftest
 ```
 
-The selftest plants a dead link, confirms exit 1, adds the missing page, confirms exit 0,
-then adds a needless trailing slash and confirms exit 1 again. Standard library only, no
-network, so it runs the same in CI and on a laptop.
+The first command exits 1, because the fixture has a dead link on purpose. The selftest
+plants one defect at a time, a dead link in each way HTML can write it, a needless
+trailing slash, a redirect to nowhere, an empty build, and confirms the exit code for each.
+It also confirms that live links pass. Standard library only, no network, so it runs the
+same in CI and on a laptop.
+
+It reads `href` and `src`. It does not read `srcset`, CSS or links built by scripts, and it
+does not check that a `#fragment` exists.
+
+`ci/pr-gate.yml` is a template for a Node site on GitHub Actions. Only its syntax and
+conventions are checked here; it has not been run as a workflow in this repository.
+
+## Run the checks
+
+The linter needs PyYAML. The link gate needs nothing.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+make check PYTHON=.venv/bin/python
+```
 
 ## Conventions
 
-Every playbook has a title, a `When to use` section, and fewer than 900 words. No
-typographic dashes, no curly quotes. Links resolve. `make lint` enforces this in CI, and
-a lint that has never failed has not been tested, so `make lint-selftest` breaks it on
-purpose.
+Every playbook has a title, a `When to use` section, and at most 900 words. No
+typographic dashes, no curly quotes. Links resolve, and `README.md` and `START-HERE.md`
+name every playbook. Workflow files declare permissions and a timeout per job. `make lint`
+enforces this in CI, and a lint that has never failed has not been tested, so
+`make lint-selftest` breaks each rule on purpose.
 
 ## Scope
 

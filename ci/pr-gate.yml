@@ -1,11 +1,17 @@
 # Copy this into .github/workflows/pr-gate.yml and fill in the build steps.
 #
 # Shape: a cheap gate job decides whether the expensive work runs, checks do the real
-# work, and deploy only happens when checks pass on the default branch.
+# work, and the preview deploy only happens on a pull request whose checks passed.
+#
+# GitHub counts a skipped job as a passed required check. Keep the skip-ci label for people
+# who may merge without checks.
 name: pr-gate
 
 on:
   pull_request:
+    # ready_for_review is not a default type. Without it, a draft that was skipped stays
+    # unchecked after it is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -26,11 +32,16 @@ jobs:
       run: ${{ steps.decide.outputs.run }}
     steps:
       - id: decide
+        # Values go in through env. Text pasted into the script by an expression is run as
+        # shell, and anyone who can name a label could write that text.
+        env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'skip-ci') }}
         run: |
-          if [ "${{ github.event.pull_request.draft }}" = "true" ]; then
+          if [ "$DRAFT" = "true" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"; echo "draft, skipping"; exit 0
           fi
-          if echo '${{ toJSON(github.event.pull_request.labels.*.name) }}' | grep -q 'skip-ci'; then
+          if [ "$SKIP" = "true" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"; echo "skip-ci label, skipping"; exit 0
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
@@ -62,10 +73,12 @@ jobs:
       - name: Internal links
         run: python3 bin/check_links.py --dist dist --redirects vercel.json
 
+      # -l prints the file name only, so a match does not copy the secret into the log.
       - name: Security scan
         run: |
-          if grep -rInE '(sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)' \
-               --include='*.js' --include='*.ts' --include='*.json' --include='*.astro' .; then
+          if grep -rIlE '(sk-[A-Za-z0-9]{20,}|sk-(ant|proj)-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)' \
+               --include='*.js' --include='*.ts' --include='*.json' --include='*.astro' \
+               --exclude-dir=node_modules --exclude-dir=dist .; then
             echo "possible secret committed"; exit 1
           fi
           npm audit --omit=dev --audit-level=high

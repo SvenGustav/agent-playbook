@@ -12,4 +12,4 @@ Then pick the playbook for the work at hand.
 - Long session with slow calls: `playbooks/06-context-budget.md`
 - Adding or auditing CI: `playbooks/07-ci-gates.md`
 
-Run `make lint` after editing a playbook.
+In the agent-playbook repository itself, run `make lint` after editing a playbook.

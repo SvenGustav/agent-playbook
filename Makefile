@@ -1,15 +1,17 @@
+PYTHON ?= python3
+
 .PHONY: lint lint-selftest links links-selftest check
 
 lint:
-	python3 scripts/lint.py
+	$(PYTHON) scripts/lint.py
 
 lint-selftest:
-	python3 scripts/lint.py --selftest
+	$(PYTHON) scripts/lint.py --selftest
 
 links:
-	python3 bin/check_links.py --dist tests/fixture/dist --redirects tests/fixture/redirects.json --warn-only
+	$(PYTHON) bin/check_links.py --dist tests/fixture/dist --redirects tests/fixture/redirects.json --warn-only
 
 links-selftest:
-	python3 bin/check_links.py --selftest
+	$(PYTHON) bin/check_links.py --selftest
 
 check: lint lint-selftest links-selftest
